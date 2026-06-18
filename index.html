@@ -393,9 +393,12 @@
       <div class="section-title">Shift & Type</div>
 
       <div class="field" id="f-date">
-        <label>Date <span class="req">*</span></label>
-        <input type="date" id="date">
-        <div class="error-msg">Please select a date</div>
+        <label>Date <span style="font-size:11px;color:var(--muted);font-weight:400">(auto — today)</span></label>
+        <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:#f7f7f7;">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="color:var(--muted);flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span id="date-display" style="font-size:15px;font-weight:500;color:var(--text);"></span>
+        </div>
+        <input type="hidden" id="date">
       </div>
 
       <div class="field" id="f-shift">
@@ -476,6 +479,18 @@
       </div>
     </div>
 
+    <!-- Confirmation Modal -->
+    <div id="confirm-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:100;align-items:center;justify-content:center;padding:24px;">
+      <div style="background:#fff;border-radius:16px;padding:24px;width:100%;max-width:360px;">
+        <div style="font-size:16px;font-weight:600;color:#1a1a1a;margin-bottom:16px;">Confirm Attendance</div>
+        <div id="confirm-details" style="background:#f7f7f7;border-radius:10px;padding:14px;font-size:14px;color:#1a1a1a;line-height:2;margin-bottom:20px;"></div>
+        <div style="display:flex;gap:10px;">
+          <button type="button" onclick="closeConfirm()" style="flex:1;padding:13px;background:#f7f7f7;border:none;border-radius:10px;font-size:14px;font-weight:500;cursor:pointer;color:#6b6b6b;">Edit</button>
+          <button type="button" onclick="proceedSubmit()" style="flex:2;padding:13px;background:#FC8019;border:none;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;color:white;">Submit ✓</button>
+        </div>
+      </div>
+    </div>
+
     <div id="error-summary" style="display:none; background:#FFEBEE; border:1.5px solid #FFCDD2; border-radius:12px; padding:14px 16px; margin-top:16px;">
       <div style="font-size:13px; font-weight:500; color:#c62828; margin-bottom:8px;">Please fix the following before submitting:</div>
       <ul id="error-list" style="margin:0; padding-left:18px; font-size:13px; color:#c62828; line-height:1.8;"></ul>
@@ -495,10 +510,14 @@
 </div>
 
 <script>
-// ── Set today's date ─────────────────────────────────────────────
+// ── Set today's date (locked — cannot be changed) ───────────────
 (function() {
   const now = new Date();
-  document.getElementById('date').value = now.toISOString().split('T')[0];
+  const dateStr = now.toISOString().split('T')[0];
+  document.getElementById('date').value = dateStr;
+  // Show human readable date
+  const options = { weekday:'short', day:'numeric', month:'short', year:'numeric' };
+  document.getElementById('date-display').textContent = now.toLocaleDateString('en-IN', options);
 })();
 
 // ── Live clock — updates every second, worker cannot edit ────────
@@ -612,13 +631,41 @@ document.getElementById('att-form').addEventListener('submit', async function(e)
   e.preventDefault();
   if (!validate()) return;
 
+  // ── Show confirmation modal ──
+  const typeRadioConfirm = document.querySelector('input[name="type"]:checked');
+  const typeVal    = typeRadioConfirm ? typeRadioConfirm.value : '';
+  const nameVal    = document.getElementById('name').value.trim();
+  const stationVal = document.getElementById('station').value.trim();
+  const timeVal    = document.getElementById('time-display').textContent;
+  const shiftVal   = document.getElementById('shift').value;
+  const dateVal    = document.getElementById('date-display').textContent;
+
+  document.getElementById('confirm-details').innerHTML =
+    '👤 <b>Name</b>: ' + nameVal + '<br>' +
+    '🚉 <b>Station</b>: ' + stationVal + '<br>' +
+    '⏰ <b>Shift</b>: ' + shiftVal + '<br>' +
+    '🔘 <b>Type</b>: ' + typeVal + '<br>' +
+    '🕐 <b>Time</b>: ' + timeVal + '<br>' +
+    '📅 <b>Date</b>: ' + dateVal;
+
+  document.getElementById('confirm-modal').style.display = 'flex';
+
+  // Store payload for proceedSubmit to use
+  window._pendingPayload = null;
+  window._pendingPhotoFile = getPhotoFile();
+  return; // wait for modal button
+});
+
+// Called when worker taps Submit in modal
+async function proceedSubmit() {
+  closeConfirm();
+
   const btn = document.getElementById('btn-submit');
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span>Submitting…';
 
-  // Build form data
   const typeRadio = document.querySelector('input[name="type"]:checked');
-  const photoFile = getPhotoFile();
+  const photoFile = window._pendingPhotoFile || getPhotoFile();
 
   // Convert photo to base64
   let photoBase64 = '';
@@ -642,7 +689,7 @@ document.getElementById('att-form').addEventListener('submit', async function(e)
   };
 
   // ── REPLACE THIS URL with your Google Apps Script Web App URL ──
-  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwKlqWfunZruA3Imgi-C3qjR3AqqZ7nLeaMxcDvHwqMuQnZZwWGoGMSBglMdevxMfLj-w/exec';
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby2zK0xMsLxNEK5Cp10FZpJtVXqAHg6T3yqC92Z57DUegT8MLy-q-TbSMSdXcCgCssl5w/exec';
 
   try {
     const response = await fetch(SCRIPT_URL, {
@@ -655,6 +702,10 @@ document.getElementById('att-form').addEventListener('submit', async function(e)
 
     if (result.status === 'ok') {
       showSuccess(payload);
+    } else if (result.status === 'duplicate') {
+      showDuplicateWarning(result.message);
+      btn.disabled = false;
+      btn.textContent = 'Submit Attendance';
     } else {
       alert('Submission failed: ' + (result.message || 'Unknown error. Please try again.'));
       btn.disabled = false;
@@ -670,13 +721,40 @@ document.getElementById('att-form').addEventListener('submit', async function(e)
       btn.textContent = 'Submit Attendance';
     }
   }
-});
+}
 
+function closeConfirm() {
+  document.getElementById('confirm-modal').style.display = 'none';
+}
+
+// Compress photo to max 600px and 60% quality.
+// Keeps base64 under 200KB — well within Apps Script 6MB limit.
 function toBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
     reader.onerror = reject;
+    reader.onload = e => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const MAX = 600;
+        let w = img.width;
+        let h = img.height;
+        if (w > h) {
+          if (w > MAX) { h = Math.round(h * MAX / w); w = MAX; }
+        } else {
+          if (h > MAX) { w = Math.round(w * MAX / h); h = MAX; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width  = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const compressed = canvas.toDataURL('image/jpeg', 0.60);
+        console.log('Photo compressed to: ' + Math.round(compressed.length/1024) + 'KB');
+        resolve(compressed);
+      };
+      img.src = e.target.result;
+    };
     reader.readAsDataURL(file);
   });
 }
@@ -689,7 +767,7 @@ function validate() {
     { id: 'number',       fieldId: 'f-number',        label: 'Mobile Number',     fn: v => /^[6-9]\d{9}$/.test(v.trim()) },
     { id: 'station',      fieldId: 'f-station',       label: 'Station Name',      fn: v => v.trim().length > 1 },
     { id: 'station-code', fieldId: 'f-station-code',  label: 'Station Code',      fn: v => v.trim().length > 1 },
-    { id: 'date',         fieldId: 'f-date',           label: 'Date',              fn: v => v !== '' },
+    // date is auto-set to today — no validation needed
     { id: 'shift',        fieldId: 'f-shift',          label: 'Shift',             fn: v => v !== '' },
     // time is auto-set — no validation needed
   ];
@@ -758,11 +836,26 @@ function showSuccess(payload) {
   document.getElementById('att-form').style.display = 'none';
   const screen = document.getElementById('success-screen');
   screen.style.display = 'block';
+  const reminder = payload.type === 'Login'
+    ? '<div style="margin-top:12px;background:#FFF3E8;border-radius:8px;padding:10px 14px;font-size:13px;color:#E06010;">⏰ Remember to submit <strong>Logout</strong> at the end of your shift!</div>'
+    : '<div style="margin-top:12px;background:#E8F5E9;border-radius:8px;padding:10px 14px;font-size:13px;color:#2e7d32;">✅ Shift complete. Have a good rest!</div>';
   document.getElementById('success-msg').innerHTML =
-    `<strong>${payload.name}</strong> at <strong>${payload.station}</strong><br>
-     ${payload.type} • ${payload.shift} • ${payload.time}<br>
-     ${payload.date}`;
+    '<strong>' + payload.name + '</strong> at <strong>' + payload.station + '</strong><br>' +
+    payload.type + ' • ' + payload.shift + ' • ' + payload.time + '<br>' +
+    payload.date + reminder;
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showDuplicateWarning(message) {
+  const existing = document.getElementById('duplicate-warning');
+  if (existing) existing.remove();
+  const box = document.createElement('div');
+  box.id = 'duplicate-warning';
+  box.style.cssText = 'background:#FFF3E8;border:1.5px solid #FC8019;border-radius:12px;padding:14px 16px;margin-top:16px;font-size:13px;color:#E06010;';
+  box.innerHTML = '<strong>⚠ Already submitted</strong><br>' + message;
+  const submitBtn = document.getElementById('btn-submit');
+  submitBtn.parentNode.insertBefore(box, submitBtn);
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function resetForm() {
@@ -781,13 +874,18 @@ function resetForm() {
   document.getElementById('btn-submit').disabled = false;
   document.getElementById('btn-submit').textContent = 'Submit Attendance';
 
-  // Reset date to today (clock keeps running automatically)
-  document.getElementById('date').value = new Date().toISOString().split('T')[0];
+  // Reset date to today
+  const resetNow = new Date();
+  document.getElementById('date').value = resetNow.toISOString().split('T')[0];
+  const opts = { weekday:'short', day:'numeric', month:'short', year:'numeric' };
+  document.getElementById('date-display').textContent = resetNow.toLocaleDateString('en-IN', opts);
 
   getLocation();
   updateClock();
   document.getElementById('error-summary').style.display = 'none';
   document.getElementById('error-list').innerHTML = '';
+  const dupWarn = document.getElementById('duplicate-warning');
+  if (dupWarn) dupWarn.remove();
 }
 </script>
 </body>
