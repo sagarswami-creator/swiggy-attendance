@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Swiggy IRCTC — Attendance</title>
+<style>
+  :root {
+    --orange: #FC8019;
+    --orange-light: #FFF3E8;
+    --orange-dark: #E06010;
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+    --border: #e0e0e0;
+    --bg: #f7f7f7;
+    --white: #ffffff;
+    --green: #2e7d32;
+    --green-light: #e8f5e9;
+    --red: #c62828;
+    --red-light: #ffebee;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+
+  header {
+    background: var(--orange);
+    color: white;
+    padding: 18px 20px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .logo {
+    width: 36px;
+    height: 36px;
+    background: white;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: var(--orange);
+    font-size: 14px;
+    letter-spacing: -0.5px;
+    flex-shrink: 0;
+  }
+
+  header h1 { font-size: 17px; font-weight: 600; line-height: 1.2; }
+  header p { font-size: 12px; opacity: 0.85; margin-top: 1px; }
+
+  .form-wrap {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 16px;
+  }
+
+  .section-card {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-top: 16px;
+    border: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--orange);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 16px;
+  }
+
+  .field { margin-bottom: 16px; }
+  .field:last-child { margin-bottom: 0; }
+
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  label span.req { color: var(--orange); margin-left: 2px; }
+
+  input[type="text"],
+  input[type="tel"],
+  input[type="date"],
+  input[type="time"],
+  select {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 15px;
+    color: var(--text);
+    background: var(--white);
+    appearance: none;
+    -webkit-appearance: none;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--orange);
+  }
+
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b6b6b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+    cursor: pointer;
+  }
+
+  /* Segmented control for Login/Logout */
+  .seg-control {
+    display: flex;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  .seg-control input[type="radio"] { display: none; }
+
+  .seg-control label {
+    flex: 1;
+    text-align: center;
+    padding: 11px 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted);
+    background: var(--white);
+    cursor: pointer;
+    margin: 0;
+    transition: background 0.15s, color 0.15s;
+    border-right: 1.5px solid var(--border);
+  }
+
+  .seg-control label:last-of-type { border-right: none; }
+
+  .seg-control input[type="radio"]:checked + label {
+    background: var(--orange);
+    color: white;
+  }
+
+  /* Location box */
+  .location-box {
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  .location-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    font-size: 14px;
+    color: var(--muted);
+    background: var(--bg);
+  }
+
+  .location-status.got {
+    background: var(--green-light);
+    color: var(--green);
+  }
+
+  .location-status.error {
+    background: var(--red-light);
+    color: var(--red);
+  }
+
+  .loc-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  .location-status.got .loc-dot { background: var(--green); }
+  .location-status.error .loc-dot { background: var(--red); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%       { opacity: 0.4; transform: scale(1.3); }
+  }
+
+  .location-box.loc-required {
+    border-color: var(--red);
+  }
+  .loc-required-msg {
+    font-size: 12px;
+    color: var(--red);
+    margin-top: 5px;
+    display: none;
+  }
+
+  .loc-coords {
+    font-size: 12px;
+    color: var(--muted);
+    padding: 8px 14px;
+    border-top: 1px solid var(--border);
+    font-family: monospace;
+    display: none;
+  }
+
+  .btn-loc {
+    width: 100%;
+    padding: 11px;
+    background: var(--white);
+    border: none;
+    border-top: 1px solid var(--border);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--orange);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-loc:active { background: var(--orange-light); }
+
+  /* Photo buttons */
+  .photo-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .btn-photo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 18px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    text-align: center;
+  }
+
+  .btn-photo:active { border-color: var(--orange); background: var(--orange-light); }
+  .btn-photo.selected { border-color: var(--orange); background: var(--orange-light); }
+
+  .photo-btn-icon { font-size: 28px; line-height: 1; }
+  .photo-btn-label { font-size: 14px; font-weight: 600; color: var(--text); }
+  .photo-btn-sub { font-size: 11px; color: var(--muted); }
+
+  /* Submit button */
+  .btn-submit {
+    width: 100%;
+    padding: 16px;
+    background: var(--orange);
+    color: white;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 20px;
+    letter-spacing: 0.2px;
+    transition: background 0.15s;
+  }
+
+  .btn-submit:active { background: var(--orange-dark); }
+  .btn-submit:disabled { background: #ccc; cursor: not-allowed; }
+
+  /* Success state */
+  #success-screen {
+    display: none;
+    text-align: center;
+    padding: 48px 24px;
+    background: var(--white);
+    border-radius: var(--radius);
+    margin-top: 24px;
+    border: 1px solid var(--border);
+  }
+
+  .success-icon { font-size: 56px; margin-bottom: 16px; }
+  #success-screen h2 { font-size: 20px; margin-bottom: 8px; color: var(--green); }
+  #success-screen p { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+  .btn-new {
+    margin-top: 20px;
+    padding: 12px 24px;
+    background: var(--orange-light);
+    color: var(--orange);
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Spinner */
+  .spinner {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(255,255,255,0.4);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-msg {
+    font-size: 12px;
+    color: var(--red);
+    margin-top: 5px;
+    display: none;
+  }
+
+  .field.has-error input,
+  .field.has-error select {
+    border-color: var(--red);
+  }
+
+  .field.has-error .error-msg { display: block; }
+
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">SW</div>
+  <div>
+    <h1>Swiggy IRCTC</h1>
+    <p>Daily Attendance — Station Operations</p>
+  </div>
+</header>
+
+<div class="form-wrap" id="form-wrap">
+
+  <form id="att-form" novalidate>
+
+    <!-- Personal Info -->
+    <div class="section-card">
+      <div class="section-title">Personal Info</div>
+
+      <div class="field" id="f-name">
+        <label>Full Name <span class="req">*</span></label>
+        <input type="text" id="name" placeholder="e.g. Ramesh Kumar" autocomplete="name">
+        <div class="error-msg">Please enter your name</div>
+      </div>
+
+      <div class="field" id="f-number">
+        <label>Mobile Number <span class="req">*</span></label>
+        <input type="tel" id="number" placeholder="10-digit mobile number" maxlength="10" inputmode="numeric">
+        <div class="error-msg">Enter a valid 10-digit number</div>
+      </div>
+    </div>
+
+    <!-- Station Info -->
+    <div class="section-card">
+      <div class="section-title">Station Info</div>
+
+      <div class="field" id="f-station">
+        <label>Station Name <span class="req">*</span></label>
+        <input type="text" id="station" placeholder="e.g. Vijayawada" autocomplete="off">
+        <div class="error-msg">Please enter your station name</div>
+      </div>
+
+      <div class="field" id="f-station-code">
+        <label>Station Code <span class="req">*</span></label>
+        <input type="text" id="station-code" placeholder="e.g. BZA" autocomplete="off" style="text-transform:uppercase">
+        <div class="error-msg">Please enter the station code</div>
+      </div>
+    </div>
+
+    <!-- Shift & Type -->
+    <div class="section-card">
+      <div class="section-title">Shift & Type</div>
+
+      <div class="field" id="f-date">
+        <label>Date <span class="req">*</span></label>
+        <input type="date" id="date">
+        <div class="error-msg">Please select a date</div>
+      </div>
+
+      <div class="field" id="f-shift">
+        <label>Shift <span class="req">*</span></label>
+        <select id="shift">
+          <option value="">— Select shift —</option>
+          <option value="Morning">Morning Shift</option>
+          <option value="Evening">Evening Shift</option>
+          <option value="Break Shift">Break Shift</option>
+          <option value="Part Time">Part Time</option>
+        </select>
+        <div class="error-msg">Please select a shift</div>
+      </div>
+
+      <div class="field" id="f-type">
+        <label>Login / Logout <span class="req">*</span></label>
+        <div class="seg-control">
+          <input type="radio" name="type" id="type-login" value="Login">
+          <label for="type-login">🟢 Login</label>
+          <input type="radio" name="type" id="type-logout" value="Logout">
+          <label for="type-logout">🔴 Logout</label>
+        </div>
+        <div class="error-msg" id="type-error" style="display:none">Please select Login or Logout</div>
+      </div>
+
+      <div class="field" id="f-time">
+        <label>Time <span class="req">*</span></label>
+        <input type="time" id="time">
+        <div class="error-msg">Please enter the time</div>
+      </div>
+    </div>
+
+    <!-- Location -->
+    <div class="section-card">
+      <div class="section-title">Location</div>
+
+      <div class="field">
+        <label>GPS Coordinates <span style="font-size:11px;color:var(--muted);font-weight:400">(auto-captured)</span></label>
+        <div class="location-box" id="location-box-el">
+          <div class="location-status" id="loc-status">
+            <div class="loc-dot" style="animation: pulse 1.2s infinite"></div>
+            <span id="loc-text">Getting your location…</span>
+          </div>
+          <div class="loc-coords" id="loc-coords"></div>
+          <button type="button" class="btn-loc" id="btn-loc" onclick="getLocation()">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+            Retry location
+          </button>
+        </div>
+        <input type="hidden" id="latitude">
+        <input type="hidden" id="longitude">
+        <div class="loc-required-msg" id="loc-required-msg">Location is required — please allow GPS access and retry</div>
+      </div>
+    </div>
+
+    <!-- Photo -->
+    <div class="section-card">
+      <div class="section-title">Photo</div>
+
+      <div class="field" id="f-photo">
+        <label>Selfie in Uniform <span class="req">*</span></label>
+        <div class="photo-buttons">
+          <button type="button" class="btn-photo" id="btn-camera" onclick="document.getElementById('photo-camera').click()">
+            <span class="photo-btn-icon">📷</span>
+            <span class="photo-btn-label">Take Photo</span>
+            <span class="photo-btn-sub">Open camera</span>
+          </button>
+          <button type="button" class="btn-photo" id="btn-gallery" onclick="document.getElementById('photo-gallery').click()">
+            <span class="photo-btn-icon">🖼️</span>
+            <span class="photo-btn-label">Upload Photo</span>
+            <span class="photo-btn-sub">Choose from gallery</span>
+          </button>
+        </div>
+        <input type="file" id="photo-camera"  accept="image/*" capture="user"        style="display:none" onchange="previewPhoto(this)">
+        <input type="file" id="photo-gallery" accept="image/*"                        style="display:none" onchange="previewPhoto(this)">
+        <input type="file" id="photo"         accept="image/*"                        style="display:none">
+        <div id="photo-preview-wrap" style="display:none; margin-top:12px; position:relative;">
+          <img id="photo-preview" alt="Preview" style="width:100%; border-radius:8px; max-height:220px; object-fit:cover; display:block;">
+          <button type="button" onclick="clearPhoto()" style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.55);color:white;border:none;border-radius:50%;width:28px;height:28px;font-size:14px;cursor:pointer;line-height:1;">✕</button>
+        </div>
+        <div class="error-msg" id="photo-error">Please take or upload your photo</div>
+      </div>
+    </div>
+
+    <button type="submit" class="btn-submit" id="btn-submit">Submit Attendance</button>
+
+  </form>
+
+  <!-- Success screen -->
+  <div id="success-screen">
+    <div class="success-icon">✅</div>
+    <h2>Attendance Recorded!</h2>
+    <p id="success-msg">Your attendance has been submitted successfully.</p>
+    <button class="btn-new" onclick="resetForm()">Submit Another</button>
+  </div>
+
+</div>
+
+<script>
+// ── Set today's date and current time as defaults ─────────────────
+(function() {
+  const now = new Date();
+  const dateStr = now.toISOString().split('T')[0];
+  document.getElementById('date').value = dateStr;
+
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('time').value = hh + ':' + mm;
+})();
+
+// ── Photo preview (shared for both camera & gallery) ──────────────
+function previewPhoto(input) {
+  if (!input.files || !input.files[0]) return;
+  const file = input.files[0];
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('photo-preview').src = e.target.result;
+    document.getElementById('photo-preview-wrap').style.display = 'block';
+    document.getElementById('photo-error').style.display = 'none';
+    document.getElementById('f-photo').classList.remove('has-error');
+    // Highlight whichever button was used
+    document.getElementById('btn-camera').classList.toggle('selected', input.id === 'photo-camera');
+    document.getElementById('btn-gallery').classList.toggle('selected', input.id === 'photo-gallery');
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearPhoto() {
+  document.getElementById('photo-camera').value  = '';
+  document.getElementById('photo-gallery').value = '';
+  document.getElementById('photo-preview').src   = '';
+  document.getElementById('photo-preview-wrap').style.display = 'none';
+  document.getElementById('btn-camera').classList.remove('selected');
+  document.getElementById('btn-gallery').classList.remove('selected');
+}
+
+// ── Get active photo file ─────────────────────────────────────────
+function getPhotoFile() {
+  const cam = document.getElementById('photo-camera');
+  const gal = document.getElementById('photo-gallery');
+  if (cam.files && cam.files[0]) return cam.files[0];
+  if (gal.files && gal.files[0]) return gal.files[0];
+  return null;
+}
+
+// ── Location capture ──────────────────────────────────────────────
+function getLocation() {
+  const btn     = document.getElementById('btn-loc');
+  const status  = document.getElementById('loc-status');
+  const locText = document.getElementById('loc-text');
+  const coords  = document.getElementById('loc-coords');
+  const dot     = status.querySelector('.loc-dot');
+
+  locText.textContent = 'Getting your location…';
+  status.className = 'location-status';
+  dot.style.animation = 'pulse 1.2s infinite';
+  btn.disabled = true;
+
+  document.getElementById('loc-required-msg').style.display = 'none';
+  document.getElementById('location-box-el').classList.remove('loc-required');
+
+  if (!navigator.geolocation) {
+    setLocError('GPS not supported on this device');
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      document.getElementById('latitude').value  = lat;
+      document.getElementById('longitude').value = lng;
+
+      status.className = 'location-status got';
+      dot.style.animation = 'none';
+      locText.textContent = 'Location captured ✓';
+      coords.textContent  = 'Lat: ' + lat + '   Lng: ' + lng;
+      coords.style.display = 'block';
+      btn.innerHTML = '<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg> Update location';
+      btn.disabled = false;
+    },
+    err => {
+      let msg = 'Could not get location';
+      if (err.code === 1) msg = 'Permission denied — tap "Retry location" after allowing GPS';
+      if (err.code === 2) msg = 'Location unavailable — try near a window';
+      if (err.code === 3) msg = 'Timed out — tap "Retry location"';
+      setLocError(msg);
+    },
+    { timeout: 12000, enableHighAccuracy: true }
+  );
+}
+
+function setLocError(msg) {
+  const status = document.getElementById('loc-status');
+  const locText = document.getElementById('loc-text');
+  const dot     = status.querySelector('.loc-dot');
+  const btn     = document.getElementById('btn-loc');
+  status.className = 'location-status error';
+  dot.style.animation = 'none';
+  locText.textContent = msg;
+  btn.innerHTML = '<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg> Retry location';
+  btn.disabled = false;
+}
+
+// Auto-capture location when page loads
+window.addEventListener('load', () => getLocation());
+
+// ── Form validation & submit ──────────────────────────────────────
+document.getElementById('att-form').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  if (!validate()) return;
+
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Submitting…';
+
+  // Build form data
+  const typeRadio = document.querySelector('input[name="type"]:checked');
+  const photoFile = getPhotoFile();
+
+  // Convert photo to base64
+  let photoBase64 = '';
+  if (photoFile) {
+    photoBase64 = await toBase64(photoFile);
+  }
+
+  const payload = {
+    name:        document.getElementById('name').value.trim(),
+    number:      document.getElementById('number').value.trim(),
+    station:     document.getElementById('station').value,
+    stationCode: document.getElementById('station-code').value,
+    date:        document.getElementById('date').value,
+    shift:       document.getElementById('shift').value,
+    type:        typeRadio ? typeRadio.value : '',
+    time:        document.getElementById('time').value,
+    latitude:    document.getElementById('latitude').value || 'Not captured',
+    longitude:   document.getElementById('longitude').value || 'Not captured',
+    photoBase64: photoBase64,
+    submittedAt: new Date().toISOString()
+  };
+
+  // ── REPLACE THIS URL with your Google Apps Script Web App URL ──
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzD8P1eLEYOtmq5KS2EnLt83bJpYmd71oER-ZF6QwICDmCAyHAI0XnoJi7ZfV1cAPYKNg/exec';
+
+  try {
+    const response = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'text/plain' } // text/plain avoids CORS preflight
+    });
+
+    const result = await response.json();
+
+    if (result.status === 'ok') {
+      showSuccess(payload);
+    } else {
+      alert('Submission failed: ' + (result.message || 'Unknown error. Please try again.'));
+      btn.disabled = false;
+      btn.textContent = 'Submit Attendance';
+    }
+  } catch (err) {
+    // If script URL not set, show demo success
+    if (SCRIPT_URL === 'YOUR_GOOGLE_APPS_SCRIPT_URL_HERE') {
+      showSuccess(payload);
+    } else {
+      alert('Network error. Please check your connection and try again.');
+      btn.disabled = false;
+      btn.textContent = 'Submit Attendance';
+    }
+  }
+});
+
+function toBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function validate() {
+  let valid = true;
+
+  const checks = [
+    { id: 'name',         fieldId: 'f-name',         fn: v => v.trim().length > 1 },
+    { id: 'number',       fieldId: 'f-number',       fn: v => /^[6-9]\d{9}$/.test(v.trim()) },
+    { id: 'station',      fieldId: 'f-station',      fn: v => v.trim().length > 1 },
+    { id: 'station-code', fieldId: 'f-station-code', fn: v => v.trim().length > 1 },
+    { id: 'date',         fieldId: 'f-date',         fn: v => v !== '' },
+    { id: 'shift',        fieldId: 'f-shift',        fn: v => v !== '' },
+    { id: 'time',         fieldId: 'f-time',         fn: v => v !== '' },
+  ];
+
+  checks.forEach(c => {
+    const el = document.getElementById(c.id);
+    const field = document.getElementById(c.fieldId);
+    if (!c.fn(el.value)) {
+      field.classList.add('has-error');
+      valid = false;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      field.classList.remove('has-error');
+    }
+  });
+
+  // Check radio
+  const typeRadio = document.querySelector('input[name="type"]:checked');
+  const typeErr = document.getElementById('type-error');
+  if (!typeRadio) {
+    typeErr.style.display = 'block';
+    valid = false;
+  } else {
+    typeErr.style.display = 'none';
+  }
+
+  // Check photo
+  const photoErr = document.getElementById('photo-error');
+  if (!getPhotoFile()) {
+    photoErr.style.display = 'block';
+    document.getElementById('f-photo').classList.add('has-error');
+    valid = false;
+  } else {
+    photoErr.style.display = 'none';
+    document.getElementById('f-photo').classList.remove('has-error');
+  }
+
+  // Check location
+  const lat = document.getElementById('latitude').value;
+  const locMsg = document.getElementById('loc-required-msg');
+  const locBox = document.getElementById('location-box-el');
+  if (!lat) {
+    locMsg.style.display = 'block';
+    locBox.classList.add('loc-required');
+    locBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    valid = false;
+  } else {
+    locMsg.style.display = 'none';
+    locBox.classList.remove('loc-required');
+  }
+
+  return valid;
+}
+
+function showSuccess(payload) {
+  document.getElementById('att-form').style.display = 'none';
+  const screen = document.getElementById('success-screen');
+  screen.style.display = 'block';
+  document.getElementById('success-msg').innerHTML =
+    `<strong>${payload.name}</strong> at <strong>${payload.station}</strong><br>
+     ${payload.type} • ${payload.shift} • ${payload.time}<br>
+     ${payload.date}`;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function resetForm() {
+  document.getElementById('att-form').reset();
+  document.getElementById('att-form').style.display = 'block';
+  document.getElementById('success-screen').style.display = 'none';
+  clearPhoto();
+  document.getElementById('loc-status').className = 'location-status';
+  document.getElementById('loc-text').textContent = 'Getting your location…';
+  document.getElementById('loc-coords').style.display = 'none';
+  document.getElementById('latitude').value  = '';
+  document.getElementById('longitude').value = '';
+  document.getElementById('loc-required-msg').style.display = 'none';
+  document.getElementById('location-box-el').classList.remove('loc-required');
+  document.getElementById('loc-status').querySelector('.loc-dot').style.animation = 'pulse 1.2s infinite';
+  document.getElementById('btn-submit').disabled = false;
+  document.getElementById('btn-submit').textContent = 'Submit Attendance';
+
+  // Reset date/time
+  const now = new Date();
+  document.getElementById('date').value = now.toISOString().split('T')[0];
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('time').value = hh + ':' + mm;
+
+  getLocation(); // re-capture location for the new submission
+}
+</script>
+</body>
+</html>
