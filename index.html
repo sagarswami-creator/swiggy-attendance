@@ -240,12 +240,6 @@
   .btn-loc:active { background: var(--orange-light); }
 
   /* Photo buttons */
-  .photo-buttons {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-
   .btn-photo {
     display: flex;
     flex-direction: column;
@@ -383,13 +377,13 @@
 
       <div class="field" id="f-station">
         <label>Station Name <span class="req">*</span></label>
-        <input type="text" id="station" placeholder="e.g. Vijayawada" autocomplete="off">
+        <input type="text" id="station" placeholder="e.g. VIJAYAWADA" autocomplete="off" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()">
         <div class="error-msg">Please enter your station name</div>
       </div>
 
       <div class="field" id="f-station-code">
         <label>Station Code <span class="req">*</span></label>
-        <input type="text" id="station-code" placeholder="e.g. BZA" autocomplete="off" style="text-transform:uppercase">
+        <input type="text" id="station-code" placeholder="e.g. BZA" autocomplete="off" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()">
         <div class="error-msg">Please enter the station code</div>
       </div>
     </div>
@@ -428,9 +422,13 @@
       </div>
 
       <div class="field" id="f-time">
-        <label>Time <span class="req">*</span></label>
-        <input type="time" id="time">
-        <div class="error-msg">Please enter the time</div>
+        <label>Time <span style="font-size:11px;color:var(--muted);font-weight:400">(auto — current time)</span></label>
+        <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:#f7f7f7;">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="color:var(--muted);flex-shrink:0"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span id="time-display" style="font-size:15px;font-weight:500;color:var(--text);"></span>
+          <span style="font-size:12px;color:var(--muted);margin-left:auto;">Updates automatically</span>
+        </div>
+        <input type="hidden" id="time">
       </div>
     </div>
 
@@ -463,29 +461,25 @@
 
       <div class="field" id="f-photo">
         <label>Selfie in Uniform <span class="req">*</span></label>
-        <div class="photo-buttons">
-          <button type="button" class="btn-photo" id="btn-camera" onclick="document.getElementById('photo-camera').click()">
-            <span class="photo-btn-icon">📷</span>
-            <span class="photo-btn-label">Take Photo</span>
-            <span class="photo-btn-sub">Open camera</span>
-          </button>
-          <button type="button" class="btn-photo" id="btn-gallery" onclick="document.getElementById('photo-gallery').click()">
-            <span class="photo-btn-icon">🖼️</span>
-            <span class="photo-btn-label">Upload Photo</span>
-            <span class="photo-btn-sub">Choose from gallery</span>
-          </button>
-        </div>
-        <input type="file" id="photo-camera"  accept="image/*" capture="user"        style="display:none" onchange="previewPhoto(this)">
-        <input type="file" id="photo-gallery" accept="image/*"                        style="display:none" onchange="previewPhoto(this)">
-        <input type="file" id="photo"         accept="image/*"                        style="display:none">
+        <button type="button" class="btn-photo" id="btn-camera" onclick="document.getElementById('photo-camera').click()" style="width:100%;">
+          <span class="photo-btn-icon">📷</span>
+          <span class="photo-btn-label">Take Selfie</span>
+          <span class="photo-btn-sub">Opens front camera</span>
+        </button>
+        <input type="file" id="photo-camera" accept="image/*" capture="user" style="display:none" onchange="previewPhoto(this)">
+        <input type="file" id="photo-gallery" accept="image/*" style="display:none" onchange="previewPhoto(this)">
         <div id="photo-preview-wrap" style="display:none; margin-top:12px; position:relative;">
           <img id="photo-preview" alt="Preview" style="width:100%; border-radius:8px; max-height:220px; object-fit:cover; display:block;">
           <button type="button" onclick="clearPhoto()" style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.55);color:white;border:none;border-radius:50%;width:28px;height:28px;font-size:14px;cursor:pointer;line-height:1;">✕</button>
         </div>
-        <div class="error-msg" id="photo-error">Please take or upload your photo</div>
+        <div class="error-msg" id="photo-error">Please take your selfie</div>
       </div>
     </div>
 
+    <div id="error-summary" style="display:none; background:#FFEBEE; border:1.5px solid #FFCDD2; border-radius:12px; padding:14px 16px; margin-top:16px;">
+      <div style="font-size:13px; font-weight:500; color:#c62828; margin-bottom:8px;">Please fix the following before submitting:</div>
+      <ul id="error-list" style="margin:0; padding-left:18px; font-size:13px; color:#c62828; line-height:1.8;"></ul>
+    </div>
     <button type="submit" class="btn-submit" id="btn-submit">Submit Attendance</button>
 
   </form>
@@ -501,16 +495,23 @@
 </div>
 
 <script>
-// ── Set today's date and current time as defaults ─────────────────
+// ── Set today's date ─────────────────────────────────────────────
 (function() {
   const now = new Date();
-  const dateStr = now.toISOString().split('T')[0];
-  document.getElementById('date').value = dateStr;
+  document.getElementById('date').value = now.toISOString().split('T')[0];
+})();
 
+// ── Live clock — updates every second, worker cannot edit ────────
+function updateClock() {
+  const now = new Date();
   const hh = String(now.getHours()).padStart(2,'0');
   const mm = String(now.getMinutes()).padStart(2,'0');
+  const ss = String(now.getSeconds()).padStart(2,'0');
   document.getElementById('time').value = hh + ':' + mm;
-})();
+  document.getElementById('time-display').textContent = hh + ':' + mm + ':' + ss;
+}
+updateClock();
+setInterval(updateClock, 1000);
 
 // ── Photo preview (shared for both camera & gallery) ──────────────
 function previewPhoto(input) {
@@ -523,19 +524,16 @@ function previewPhoto(input) {
     document.getElementById('photo-error').style.display = 'none';
     document.getElementById('f-photo').classList.remove('has-error');
     // Highlight whichever button was used
-    document.getElementById('btn-camera').classList.toggle('selected', input.id === 'photo-camera');
-    document.getElementById('btn-gallery').classList.toggle('selected', input.id === 'photo-gallery');
+    document.getElementById('btn-camera').classList.add('selected');
   };
   reader.readAsDataURL(file);
 }
 
 function clearPhoto() {
   document.getElementById('photo-camera').value  = '';
-  document.getElementById('photo-gallery').value = '';
   document.getElementById('photo-preview').src   = '';
   document.getElementById('photo-preview-wrap').style.display = 'none';
   document.getElementById('btn-camera').classList.remove('selected');
-  document.getElementById('btn-gallery').classList.remove('selected');
 }
 
 // ── Get active photo file ─────────────────────────────────────────
@@ -644,7 +642,7 @@ document.getElementById('att-form').addEventListener('submit', async function(e)
   };
 
   // ── REPLACE THIS URL with your Google Apps Script Web App URL ──
-  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzD8P1eLEYOtmq5KS2EnLt83bJpYmd71oER-ZF6QwICDmCAyHAI0XnoJi7ZfV1cAPYKNg/exec';
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwKlqWfunZruA3Imgi-C3qjR3AqqZ7nLeaMxcDvHwqMuQnZZwWGoGMSBglMdevxMfLj-w/exec';
 
   try {
     const response = await fetch(SCRIPT_URL, {
@@ -684,36 +682,35 @@ function toBase64(file) {
 }
 
 function validate() {
-  let valid = true;
+  const errors = [];
 
   const checks = [
-    { id: 'name',         fieldId: 'f-name',         fn: v => v.trim().length > 1 },
-    { id: 'number',       fieldId: 'f-number',       fn: v => /^[6-9]\d{9}$/.test(v.trim()) },
-    { id: 'station',      fieldId: 'f-station',      fn: v => v.trim().length > 1 },
-    { id: 'station-code', fieldId: 'f-station-code', fn: v => v.trim().length > 1 },
-    { id: 'date',         fieldId: 'f-date',         fn: v => v !== '' },
-    { id: 'shift',        fieldId: 'f-shift',        fn: v => v !== '' },
-    { id: 'time',         fieldId: 'f-time',         fn: v => v !== '' },
+    { id: 'name',         fieldId: 'f-name',         label: 'Full Name',         fn: v => v.trim().length > 1 },
+    { id: 'number',       fieldId: 'f-number',        label: 'Mobile Number',     fn: v => /^[6-9]\d{9}$/.test(v.trim()) },
+    { id: 'station',      fieldId: 'f-station',       label: 'Station Name',      fn: v => v.trim().length > 1 },
+    { id: 'station-code', fieldId: 'f-station-code',  label: 'Station Code',      fn: v => v.trim().length > 1 },
+    { id: 'date',         fieldId: 'f-date',           label: 'Date',              fn: v => v !== '' },
+    { id: 'shift',        fieldId: 'f-shift',          label: 'Shift',             fn: v => v !== '' },
+    // time is auto-set — no validation needed
   ];
 
   checks.forEach(c => {
-    const el = document.getElementById(c.id);
+    const el    = document.getElementById(c.id);
     const field = document.getElementById(c.fieldId);
     if (!c.fn(el.value)) {
       field.classList.add('has-error');
-      valid = false;
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      errors.push(c.label + ' is missing or invalid');
     } else {
       field.classList.remove('has-error');
     }
   });
 
-  // Check radio
+  // Check Login / Logout
   const typeRadio = document.querySelector('input[name="type"]:checked');
-  const typeErr = document.getElementById('type-error');
+  const typeErr   = document.getElementById('type-error');
   if (!typeRadio) {
     typeErr.style.display = 'block';
-    valid = false;
+    errors.push('Login / Logout — please select one');
   } else {
     typeErr.style.display = 'none';
   }
@@ -723,27 +720,38 @@ function validate() {
   if (!getPhotoFile()) {
     photoErr.style.display = 'block';
     document.getElementById('f-photo').classList.add('has-error');
-    valid = false;
+    errors.push('Selfie photo — please take your photo');
   } else {
     photoErr.style.display = 'none';
     document.getElementById('f-photo').classList.remove('has-error');
   }
 
   // Check location
-  const lat = document.getElementById('latitude').value;
+  const lat    = document.getElementById('latitude').value;
   const locMsg = document.getElementById('loc-required-msg');
   const locBox = document.getElementById('location-box-el');
   if (!lat) {
     locMsg.style.display = 'block';
     locBox.classList.add('loc-required');
-    locBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    valid = false;
+    errors.push('Location — please allow GPS and tap Retry');
   } else {
     locMsg.style.display = 'none';
     locBox.classList.remove('loc-required');
   }
 
-  return valid;
+  // Show or hide error summary box
+  const summary  = document.getElementById('error-summary');
+  const errorList = document.getElementById('error-list');
+  if (errors.length > 0) {
+    errorList.innerHTML = errors.map(e => '<li>' + e + '</li>').join('');
+    summary.style.display = 'block';
+    summary.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return false;
+  } else {
+    summary.style.display = 'none';
+    errorList.innerHTML = '';
+    return true;
+  }
 }
 
 function showSuccess(payload) {
@@ -773,14 +781,13 @@ function resetForm() {
   document.getElementById('btn-submit').disabled = false;
   document.getElementById('btn-submit').textContent = 'Submit Attendance';
 
-  // Reset date/time
-  const now = new Date();
-  document.getElementById('date').value = now.toISOString().split('T')[0];
-  const hh = String(now.getHours()).padStart(2,'0');
-  const mm = String(now.getMinutes()).padStart(2,'0');
-  document.getElementById('time').value = hh + ':' + mm;
+  // Reset date to today (clock keeps running automatically)
+  document.getElementById('date').value = new Date().toISOString().split('T')[0];
 
-  getLocation(); // re-capture location for the new submission
+  getLocation();
+  updateClock();
+  document.getElementById('error-summary').style.display = 'none';
+  document.getElementById('error-list').innerHTML = '';
 }
 </script>
 </body>
